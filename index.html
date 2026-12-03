@@ -1,0 +1,1123 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Padini EV Bay Manager</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <style>
+    body { -webkit-tap-highlight-color: transparent; }
+    .slot-pill.active { background-color: #0f172a; color: #ffffff; }
+    
+    .road-divider {
+      background: linear-gradient(180deg, #1e293b 0%, #334155 100%);
+      position: relative;
+    }
+    .road-line {
+      background-image: linear-gradient(to bottom, #f59e0b 50%, transparent 50%);
+      background-size: 3px 18px;
+      background-repeat: repeat-y;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 font-sans min-h-screen flex flex-col justify-between overflow-x-hidden">
+
+  <!-- TOP HEADER -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30 shadow-sm px-3 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between">
+      <div class="flex items-center space-x-2">
+        <div id="headerIcon" class="w-8 h-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-base shadow-sm">
+          <i class="fa-solid fa-bolt"></i>
+        </div>
+        <div>
+          <div class="flex items-center space-x-1.5">
+            <h1 class="text-sm font-bold tracking-tight text-slate-900 leading-none">Padini EV Charger</h1>
+            <span id="securityHeaderTag" class="hidden text-[9px] font-bold px-1.5 py-0.5 bg-rose-600 text-white rounded tracking-wider uppercase">
+              Duty Officer
+            </span>
+          </div>
+          <p class="text-[10px] font-medium text-slate-500 mt-0.5">Physical Facility (9 Bays)</p>
+        </div>
+      </div>
+      <div id="userHeaderPill" class="hidden flex items-center space-x-1.5">
+        <span id="headerPlate" class="text-[11px] font-semibold px-2 py-0.5 bg-slate-100 rounded-lg text-slate-700 border border-slate-300"></span>
+        <button onclick="logout()" title="Logout" class="text-slate-400 hover:text-rose-600 p-1 transition">
+          <i class="fa-solid fa-arrow-right-from-bracket text-xs"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- MAIN CONTAINER -->
+  <main class="flex-1 max-w-xl w-full mx-auto p-2 sm:p-4 space-y-2.5 sm:space-y-3">
+
+    <!-- QR SCAN WELCOME BANNER -->
+    <div id="qrPillarAlert" class="hidden bg-emerald-700 text-white rounded-2xl p-3.5 shadow-md flex items-center justify-between mx-1">
+      <div class="flex items-center space-x-2.5">
+        <div class="w-8 h-8 rounded-xl bg-white/20 flex items-center justify-center text-white text-sm">
+          <i class="fa-solid fa-qrcode"></i>
+        </div>
+        <div>
+          <div class="text-[11px] font-bold">Scanned Charger Pillar: <span id="scannedBayLabel" class="underline underline-offset-2">--</span></div>
+          <p class="text-[10px] text-emerald-100">Verifying presence & check-in...</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- LOGIN SCREEN -->
+    <div id="loginSection" class="bg-white rounded-2xl p-5 shadow-sm border border-slate-200 space-y-4 mx-1">
+      <div class="text-center space-y-1">
+        <h2 id="loginTitle" class="text-base font-bold text-slate-900">EV Station Sign-In</h2>
+        <p id="loginSubtitle" class="text-xs text-slate-500">Enter your registered vehicle plate number</p>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-600 uppercase tracking-wider mb-1">Vehicle Plate / Security PIN</label>
+          <div class="relative">
+            <input type="text" id="plateInput" placeholder="e.g. VAA 1234" 
+                   onkeydown="if(event.key==='Enter') handleUnifiedLogin()"
+                   class="w-full text-center text-lg font-bold uppercase tracking-widest px-4 py-3 bg-slate-50 border border-slate-300 rounded-xl focus:bg-white focus:border-emerald-600 focus:ring-2 focus:ring-emerald-100 transition outline-none">
+          </div>
+        </div>
+
+        <button onclick="handleUnifiedLogin()" id="loginBtn" 
+                class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3.5 rounded-xl shadow-md transition flex items-center justify-center space-x-2 text-sm">
+          <span id="loginBtnText">Sign In</span>
+          <i class="fa-solid fa-arrow-right text-xs"></i>
+        </button>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-xs text-slate-700 space-y-1">
+        <p class="font-semibold text-slate-800 text-[11px]"><i class="fa-solid fa-circle-info text-blue-500 mr-1"></i> Driver Notice</p>
+        <p class="text-[10px] leading-relaxed text-slate-600">1 slot/day limit. Morning slot ends at 12:30 PM; Afternoon slot ends at 6:00 PM sharp.</p>
+      </div>
+    </div>
+
+    <!-- DASHBOARD -->
+    <div id="dashboardSection" class="hidden space-y-2.5 sm:space-y-3">
+
+      <!-- SECURITY BANNER -->
+      <div id="securityAlertBox" class="hidden bg-slate-900 text-white rounded-xl p-3 flex items-center justify-between shadow-md">
+        <div class="flex items-center space-x-2.5">
+          <div class="w-7 h-7 rounded-lg bg-rose-600 flex items-center justify-center text-white text-xs">
+            <i class="fa-solid fa-shield-halved"></i>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold">Safety & Security Mode</div>
+            <div id="securityStats" class="text-[10px] text-slate-300">Loading bay stats...</div>
+          </div>
+        </div>
+        <button onclick="refreshDashboard()" class="text-[11px] bg-slate-800 hover:bg-slate-700 px-2.5 py-1 rounded-lg border border-slate-700 transition">
+          <i class="fa-solid fa-rotate-right mr-1"></i> Sync
+        </button>
+      </div>
+
+      <!-- SECURITY PENDING 2ND-SLOT APPROVALS -->
+      <div id="securityPendingBox" class="hidden bg-amber-50 border border-amber-300 rounded-xl p-3 space-y-2 shadow-sm">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center space-x-2">
+            <i class="fa-solid fa-user-clock text-amber-600 text-sm"></i>
+            <span class="text-xs font-bold text-amber-900">Pending 2nd-Slot Approvals</span>
+          </div>
+          <span id="securityPendingCount" class="text-[10px] font-bold px-2 py-0.5 bg-amber-200 text-amber-900 rounded-full">0</span>
+        </div>
+        <div id="securityPendingList" class="space-y-2"></div>
+      </div>
+
+      <!-- ACTIVE BOOKING BANNER -->
+      <div id="mySessionsContainer" class="space-y-2.5"></div>
+
+      <!-- OPERATIONAL TIME ALERT -->
+      <div id="timeStatusAlert" class="bg-white border border-slate-200 rounded-xl px-3 py-2 flex items-center justify-between text-xs shadow-sm">
+        <div class="flex items-center space-x-1.5">
+          <i class="fa-regular fa-clock text-slate-400 text-xs"></i>
+          <span id="currentSlotLabel" class="font-semibold text-slate-700 text-[11px]">Checking schedule...</span>
+        </div>
+        <button onclick="toggleRulesModal(true)" class="text-emerald-700 font-semibold text-[11px] hover:underline">Guidelines</button>
+      </div>
+
+      <!-- DATE SELECTOR TABS (Today vs Tomorrow Pre-Booking) -->
+      <div class="bg-slate-200 p-1 rounded-xl flex items-center space-x-1">
+        <button onclick="selectDate('today', true)" id="tabDateToday" class="slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center">
+          Today
+        </button>
+        <button onclick="selectDate('tomorrow', true)" id="tabDateTomorrow" class="slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600">
+          Tomorrow
+        </button>
+      </div>
+
+      <!-- SLOT SELECTOR TABS (Auto-defaults based on clock time & user booking) -->
+      <div class="bg-slate-200 p-1 rounded-xl flex items-center space-x-1">
+        <button onclick="selectSlot('Morning', true)" id="tabMorning" class="slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center">
+          Morning (8:00am - 12:30pm)
+        </button>
+        <button onclick="selectSlot('Afternoon', true)" id="tabAfternoon" class="slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600">
+          Afternoon (1:30pm - 6:00pm)
+        </button>
+      </div>
+
+      <!-- PARKING LOT PHYSICAL LAYOUT -->
+      <div class="bg-white rounded-2xl p-2.5 sm:p-4 border border-slate-200 shadow-sm space-y-2.5">
+        
+        <div class="flex items-center justify-between border-b pb-1.5 text-xs">
+          <span class="font-bold text-slate-700 uppercase tracking-wider text-[11px] flex items-center">
+            <i class="fa-solid fa-square-parking text-emerald-600 mr-1.5 text-sm"></i>
+            EV Parking Lot Layout
+          </span>
+          <button onclick="refreshDashboard()" class="text-slate-500 hover:text-slate-800 text-[10px] font-semibold flex items-center space-x-1">
+            <i class="fa-solid fa-rotate-right"></i>
+            <span>Refresh</span>
+          </button>
+        </div>
+
+        <!-- 3-COLUMN PARKING GRID -->
+        <div class="grid grid-cols-[1fr_28px_1fr] sm:grid-cols-[1fr_40px_1fr] gap-1.5 sm:gap-2 items-stretch">
+          
+          <!-- LEFT SIDE: Bay 01 to Bay 05 -->
+          <div class="space-y-2 flex flex-col justify-between">
+            <div class="text-[9px] font-extrabold uppercase text-slate-400 tracking-wider text-center border-b pb-1">
+              Left Wing (01 - 05)
+            </div>
+            <div id="leftBaysContainer" class="space-y-2"></div>
+          </div>
+
+          <!-- MIDDLE: ROADWAY DIVIDER -->
+          <div class="road-divider rounded-lg flex flex-col items-center justify-between py-3 shadow-inner relative overflow-hidden select-none">
+            <div class="absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 road-line"></div>
+            <div class="z-10 text-[8px] font-mono font-bold text-amber-400 bg-slate-900/90 px-1 py-0.5 rounded rotate-90 my-2">
+              ▲ DRIVEWAY ▼
+            </div>
+            <div class="z-10 text-[7px] font-mono font-bold text-slate-400 bg-slate-900/90 px-1 py-0.5 rounded rotate-90 my-auto">
+              ROAD
+            </div>
+            <div class="z-10 text-[8px] font-mono font-bold text-amber-400 bg-slate-900/90 px-1 py-0.5 rounded rotate-90 my-2">
+              ▲ DRIVEWAY ▼
+            </div>
+          </div>
+
+          <!-- RIGHT SIDE: Bay C1 to Bay C4 -->
+          <div class="space-y-2 flex flex-col justify-between">
+            <div class="text-[9px] font-extrabold uppercase text-slate-400 tracking-wider text-center border-b pb-1">
+              Right Wing (C1 - C4)
+            </div>
+            <div id="rightBaysContainer" class="space-y-2"></div>
+
+            <!-- Walkway balancing space -->
+            <div class="bg-slate-50 border border-dashed border-slate-300 rounded-xl p-2 text-center flex flex-col items-center justify-center min-h-[95px] text-slate-400">
+              <i class="fa-solid fa-person-walking text-slate-400 text-sm mb-0.5"></i>
+              <span class="text-[9px] font-bold text-slate-500 uppercase tracking-wider">Walkway</span>
+              <span class="text-[8px] text-slate-400">Main Entrance</span>
+            </div>
+          </div>
+
+        </div>
+
+      </div>
+
+    </div>
+  </main>
+
+  <!-- FOOTER -->
+  <footer class="py-2.5 text-center">
+    <p class="text-[10px] text-slate-400">Padini EV Facility Management &bull; Safety & Security</p>
+  </footer>
+
+  <!-- QR SUCCESS / ACTION MODAL -->
+  <div id="qrResultModal" class="hidden fixed inset-0 bg-slate-900/70 z-50 flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-xs rounded-3xl p-6 space-y-4 shadow-2xl text-center">
+      <div id="qrModalIconBox" class="w-14 h-14 rounded-2xl flex items-center justify-center mx-auto text-2xl"></div>
+      <div>
+        <h3 id="qrModalTitle" class="font-bold text-slate-900 text-base">Check-In Update</h3>
+        <p id="qrModalMsg" class="text-xs text-slate-600 mt-1 leading-relaxed">Processing your session...</p>
+      </div>
+      <div id="qrModalActions" class="pt-1">
+        <button onclick="closeQrModal()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-2.5 rounded-xl text-xs transition">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GUIDELINES MODAL -->
+  <div id="rulesModal" class="hidden fixed inset-0 bg-slate-900/60 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white w-full max-w-md rounded-t-3xl sm:rounded-2xl p-5 space-y-3.5 max-h-[85vh] overflow-y-auto shadow-2xl">
+      <div class="flex items-center justify-between border-b pb-2.5">
+        <h3 class="font-bold text-sm text-slate-900">EV Station Usage Etiquette</h3>
+        <button onclick="toggleRulesModal(false)" class="text-slate-400 hover:text-slate-600 text-lg">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+      <div class="text-xs text-slate-600 space-y-2.5 leading-relaxed">
+        <p><strong>1. One Slot Per Day:</strong> Users are strictly limited to one slot per day.</p>
+        <p><strong>2. Punctuality:</strong> Vacate Morning Slot by <strong>12:30 PM</strong>; Afternoon Slot by <strong>6:00 PM</strong> sharp.</p>
+        <p><strong>3. 30-Min Grace Period:</strong> If not checked in by 8:30 AM or 2:00 PM, slots unlock as unclaimed for any registered driver.</p>
+        <p><strong>4. Early Release:</strong> If a driver checks out early, the remaining slot immediately unlocks for other drivers!</p>
+        <p><strong>5. Cable Care:</strong> Always return connector securely to holster and coil cables neatly off the ground.</p>
+      </div>
+      <button onclick="toggleRulesModal(false)" class="w-full bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">
+        Close Guidelines
+      </button>
+    </div>
+  </div>
+
+  <!-- LOADING SPINNER MODAL -->
+  <div id="loadingOverlay" class="hidden fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-2xl px-5 py-3.5 shadow-xl flex items-center space-x-2.5 text-slate-700 text-xs font-semibold">
+      <i class="fa-solid fa-circle-notch fa-spin text-emerald-600 text-sm"></i>
+      <span id="loadingText">Processing...</span>
+    </div>
+  </div>
+
+  <!-- JAVASCRIPT (Standalone GitHub Pages Version) -->
+  <script>
+    // Your Google Apps Script Web App URL (deployed as "Execute as: Me", "Who has access: Anyone")
+    const APPS_SCRIPT_API_URL = "https://script.google.com/macros/s/AKfycbwHARhIqFuZj-eIyWU50YEXvQ_TUC4rBsT4BWvmkf4oiUW9J8YPvaatlgcC2sW_GQVr/exec";
+
+    const urlParams = new URLSearchParams(window.location.search);
+    const SCANNED_QR_BAY = (urlParams.get("bay") || "").trim();
+    const SCANNED_QR_ACTION = (urlParams.get("action") || "checkin").trim();
+
+    async function callApi(action, payload = {}) {
+      const response = await fetch(APPS_SCRIPT_API_URL, {
+        method: "POST",
+        credentials: "omit", // Bypasses Google multi-account cookies completely
+        redirect: "follow",
+        headers: {
+          "Content-Type": "text/plain;charset=utf-8" // Simple CORS request (no preflight)
+        },
+        body: JSON.stringify({ action, ...payload })
+      });
+      if (!response.ok) {
+        throw new Error(`Server returned HTTP ${response.status}`);
+      }
+      return await response.json();
+    }
+
+    let currentUser = null;
+    let cachedDashboardData = null;
+    let hasUserManuallySwitchedSlot = false;
+    let hasUserManuallySwitchedDate = false;
+    let currentDateView = "today"; // "today" or "tomorrow"
+
+    // Smart default slot calculation based on local clock
+    function calculateTimeDefaultSlot() {
+      const now = new Date();
+      const currentMinutes = now.getHours() * 60 + now.getMinutes();
+      // After 12:30 PM (750 minutes from midnight) -> Default to Afternoon!
+      // Between 12:00 AM (midnight) and 12:29 PM -> Default to Morning!
+      return (currentMinutes >= 750) ? "Afternoon" : "Morning";
+    }
+
+    let currentSlotView = calculateTimeDefaultSlot();
+
+    window.onload = function() {
+      // Pre-set tab appearance to matching time of day
+      updateTabButtonsUI(currentSlotView);
+
+      const savedPlate = localStorage.getItem("padini_ev_plate");
+      const savedRole = localStorage.getItem("padini_ev_role");
+      
+      if (SCANNED_QR_BAY) {
+        document.getElementById("qrPillarAlert").classList.remove("hidden");
+        document.getElementById("scannedBayLabel").innerText = SCANNED_QR_BAY;
+
+        if (savedPlate && savedRole === "DRIVER") {
+          triggerQrCheckIn(savedPlate, SCANNED_QR_BAY);
+          return;
+        } else {
+          document.getElementById("loginTitle").innerText = `Check In at ${SCANNED_QR_BAY}`;
+          document.getElementById("loginSubtitle").innerText = "Enter your plate once to link this car & complete check-in";
+          document.getElementById("loginBtnText").innerText = `Check In to ${SCANNED_QR_BAY}`;
+          return;
+        }
+      }
+
+      if (savedPlate && savedRole === "DRIVER") {
+        document.getElementById("plateInput").value = savedPlate;
+        handleUnifiedLogin();
+      }
+    };
+
+    function showLoading(text) {
+      document.getElementById("loadingText").innerText = text || "Processing...";
+      document.getElementById("loadingOverlay").classList.remove("hidden");
+    }
+
+    function hideLoading() {
+      document.getElementById("loadingOverlay").classList.add("hidden");
+    }
+
+    function toggleRulesModal(show) {
+      document.getElementById("rulesModal").classList.toggle("hidden", !show);
+    }
+
+    function closeQrModal() {
+      document.getElementById("qrResultModal").classList.add("hidden");
+    }
+
+    function updateDateTabsUI(data) {
+      const todayTab = document.getElementById("tabDateToday");
+      const tomorrowTab = document.getElementById("tabDateTomorrow");
+      const todayLabel = data && data.today ? `Today (${data.today.slice(5)})` : "Today";
+      const isOpen = data && data.tomorrowWindow && data.tomorrowWindow.isOpen;
+      const openTime = (data && data.tomorrowWindow && data.tomorrowWindow.openTimeStr) ? data.tomorrowWindow.openTimeStr : "18:00";
+
+      todayTab.innerText = todayLabel;
+      todayTab.className = (currentDateView === "today")
+        ? "slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center"
+        : "slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600";
+
+      if (isOpen) {
+        tomorrowTab.innerText = `Tomorrow (${data.tomorrow.slice(5)})`;
+        tomorrowTab.className = (currentDateView === "tomorrow")
+          ? "slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center"
+          : "slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600";
+      } else {
+        const lockLabel = (openTime === "OFF") ? "Tomorrow (Closed)" : `Tomorrow (Opens ${openTime})`;
+        tomorrowTab.innerHTML = `<i class="fa-solid fa-lock text-[9px] mr-1"></i>${lockLabel}`;
+        tomorrowTab.className = "slot-pill flex-1 py-1.5 text-[10px] font-semibold rounded-lg transition text-center text-slate-400 cursor-not-allowed";
+      }
+    }
+
+    function selectDate(dateKey, isManualClick = false) {
+      if (dateKey === "tomorrow" && cachedDashboardData) {
+        const win = cachedDashboardData.tomorrowWindow;
+        if (!win || !win.isOpen) {
+          if (isManualClick) {
+            const msg = (win && win.openTimeStr === "OFF")
+              ? "Tomorrow's pre-booking is currently disabled."
+              : `Tomorrow's pre-booking opens at ${(win && win.openTimeStr) || '18:00'}.`;
+            alert(msg);
+          }
+          return;
+        }
+      }
+
+      if (isManualClick) {
+        hasUserManuallySwitchedDate = true;
+      }
+      currentDateView = dateKey;
+      if (cachedDashboardData) {
+        updateDateTabsUI(cachedDashboardData);
+        renderBaysGrid(cachedDashboardData);
+      }
+    }
+
+    function updateTabButtonsUI(slot) {
+      document.getElementById("tabMorning").className = (slot === 'Morning') 
+        ? "slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center" 
+        : "slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600";
+      document.getElementById("tabAfternoon").className = (slot === 'Afternoon') 
+        ? "slot-pill active flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center" 
+        : "slot-pill flex-1 py-1.5 text-[11px] font-bold rounded-lg transition text-center text-slate-600";
+    }
+
+    function selectSlot(slot, isManualClick = false) {
+      if (isManualClick) {
+        hasUserManuallySwitchedSlot = true; // User intentionally wants to view the other slot
+      }
+      currentSlotView = slot;
+      updateTabButtonsUI(slot);
+      if (cachedDashboardData) renderBaysGrid(cachedDashboardData);
+    }
+
+    function triggerQrCheckIn(plate, bayName) {
+      showLoading(`Checking in at ${bayName}...`);
+      callApi("handleQrScan", { plate, bayName })
+        .then(function(res) {
+          hideLoading();
+          
+          currentUser = { plate: plate, role: "DRIVER" };
+          setupLoggedInUI();
+          loadDashboard();
+
+          const iconBox = document.getElementById("qrModalIconBox");
+          const title = document.getElementById("qrModalTitle");
+          const msg = document.getElementById("qrModalMsg");
+          const actionBox = document.getElementById("qrModalActions");
+
+          document.getElementById("qrResultModal").classList.remove("hidden");
+
+          if (res.action === "CHECKED_IN") {
+            iconBox.className = "w-14 h-14 rounded-2xl bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto text-2xl";
+            iconBox.innerHTML = `<i class="fa-solid fa-bolt"></i>`;
+            title.innerText = "Checked In!";
+            msg.innerHTML = `<strong>${bayName}</strong> charging session is now active.<br><span class="text-slate-500 text-[11px]">Please remember to unplug & move car before your session ends.</span>`;
+            actionBox.innerHTML = `<button onclick="closeQrModal()" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs">Awesome</button>`;
+          } else if (res.action === "ALREADY_CHECKED_IN") {
+            iconBox.className = "w-14 h-14 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center mx-auto text-2xl";
+            iconBox.innerHTML = `<i class="fa-solid fa-circle-check"></i>`;
+            title.innerText = "Already Checked In";
+            msg.innerText = `You are already actively charging at ${bayName}.`;
+            actionBox.innerHTML = `<button onclick="closeQrModal()" class="w-full bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">View Dashboard</button>`;
+          } else if (res.action === "WRONG_BAY") {
+            iconBox.className = "w-14 h-14 rounded-2xl bg-amber-100 text-amber-600 flex items-center justify-center mx-auto text-2xl";
+            iconBox.innerHTML = `<i class="fa-solid fa-triangle-exclamation"></i>`;
+            title.innerText = "Wrong Bay Scanned!";
+            msg.innerHTML = `You reserved <strong>${res.userBay}</strong>, but you just scanned <strong>${res.scannedBay}</strong>.<br><br>Please move your vehicle to <strong>${res.userBay}</strong> to plug in.`;
+            actionBox.innerHTML = `<button onclick="closeQrModal()" class="w-full bg-amber-600 text-white font-bold py-2.5 rounded-xl text-xs">I'll Go to ${res.userBay}</button>`;
+          } else if (res.action === "CAN_INSTANT_CLAIM") {
+            iconBox.className = "w-14 h-14 rounded-2xl bg-purple-100 text-purple-600 flex items-center justify-center mx-auto text-2xl";
+            iconBox.innerHTML = `<i class="fa-solid fa-sparkles"></i>`;
+            title.innerText = `${bayName} is Free!`;
+            msg.innerHTML = `You don't have a booking, but <strong>${bayName}</strong> is available right now for the ${res.slot} session.<br>Claim it and start charging?`;
+            actionBox.innerHTML = `
+              <div class="space-y-1.5">
+                <button onclick="instantBookFromQr('${bayName}', '${res.slot}')" class="w-full bg-emerald-600 text-white font-bold py-2.5 rounded-xl text-xs shadow">⚡ Claim & Check In Now</button>
+                <button onclick="closeQrModal()" class="w-full bg-slate-100 text-slate-600 font-semibold py-2 rounded-xl text-[11px]">No thanks</button>
+              </div>`;
+          } else {
+            iconBox.className = "w-14 h-14 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mx-auto text-2xl";
+            iconBox.innerHTML = `<i class="fa-solid fa-circle-xmark"></i>`;
+            title.innerText = "Notice";
+            msg.innerText = res.message;
+            actionBox.innerHTML = `<button onclick="closeQrModal()" class="w-full bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">Understood</button>`;
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function instantBookFromQr(bayName, slot) {
+      showLoading(`Claiming ${bayName}...`);
+      callApi("bookBay", { plate: currentUser.plate, bayName, slot })
+        .then(function(bookRes) {
+          if (bookRes.success) {
+            return callApi("checkIn", { plate: currentUser.plate, bookingId: bookRes.bookingId })
+              .then(function() {
+                hideLoading();
+                closeQrModal();
+                alert(`Successfully booked and checked in at ${bayName}!`);
+                loadDashboard();
+              });
+          } else {
+            hideLoading();
+            alert(bookRes.message);
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Connection error: " + err.message);
+        });
+    }
+
+    function handleUnifiedLogin() {
+      const inputVal = document.getElementById("plateInput").value.trim();
+      if (!inputVal) return alert("Please enter your vehicle plate number or Security PIN.");
+
+      if (SCANNED_QR_BAY && inputVal !== "8821") {
+        localStorage.setItem("padini_ev_plate", inputVal);
+        localStorage.setItem("padini_ev_role", "DRIVER");
+        triggerQrCheckIn(inputVal, SCANNED_QR_BAY);
+        return;
+      }
+
+      showLoading("Signing in...");
+      callApi("unifiedLogin", { inputVal })
+        .then(function(response) {
+          hideLoading();
+          if (response.success) {
+            currentUser = response.user;
+            
+            if (currentUser.role === "SECURITY") {
+              currentUser.pin = inputVal;
+              localStorage.setItem("padini_ev_role", "SECURITY");
+              localStorage.removeItem("padini_ev_plate");
+            } else {
+              localStorage.setItem("padini_ev_plate", currentUser.plate);
+              localStorage.setItem("padini_ev_role", "DRIVER");
+            }
+
+            setupLoggedInUI();
+            loadDashboard();
+          } else {
+            alert(response.message);
+          }
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Connection error: " + err.message);
+        });
+    }
+
+    function setupLoggedInUI() {
+      document.getElementById("loginSection").classList.add("hidden");
+      document.getElementById("dashboardSection").classList.remove("hidden");
+      document.getElementById("userHeaderPill").classList.remove("hidden");
+
+      if (currentUser.role === "SECURITY") {
+        document.getElementById("headerPlate").innerText = "Duty Officer";
+        document.getElementById("securityHeaderTag").classList.remove("hidden");
+        document.getElementById("securityAlertBox").classList.remove("hidden");
+        document.getElementById("headerIcon").className = "w-8 h-8 rounded-xl bg-rose-600 flex items-center justify-center text-white font-bold text-base shadow-sm";
+      } else {
+        document.getElementById("headerPlate").innerText = currentUser.plate;
+        document.getElementById("securityHeaderTag").classList.add("hidden");
+        document.getElementById("securityAlertBox").classList.add("hidden");
+        document.getElementById("headerIcon").className = "w-8 h-8 rounded-xl bg-emerald-600 flex items-center justify-center text-white font-bold text-base shadow-sm";
+      }
+    }
+
+    function logout() {
+      localStorage.removeItem("padini_ev_plate");
+      localStorage.removeItem("padini_ev_role");
+      currentUser = null;
+      document.getElementById("loginSection").classList.remove("hidden");
+      document.getElementById("dashboardSection").classList.add("hidden");
+      document.getElementById("userHeaderPill").classList.add("hidden");
+      document.getElementById("securityHeaderTag").classList.add("hidden");
+      document.getElementById("securityAlertBox").classList.add("hidden");
+      document.getElementById("securityPendingBox").classList.add("hidden");
+      document.getElementById("plateInput").value = "";
+      hasUserManuallySwitchedDate = false;
+      hasUserManuallySwitchedSlot = false;
+    }
+
+    function refreshDashboard() {
+      loadDashboard(true);
+    }
+
+    function loadDashboard(showSpinner = false) {
+      if (showSpinner) showLoading("Syncing parking status...");
+      
+      const identifier = (currentUser.role === "SECURITY") ? currentUser.pin : currentUser.plate;
+
+      callApi("getDashboardData", { identifier, role: currentUser.role })
+        .then(function(res) {
+          if (showSpinner) hideLoading();
+          if (res.success) {
+            cachedDashboardData = res;
+            if (res.user) currentUser = Object.assign({}, currentUser, res.user);
+
+            // SMART AUTO-SWITCH DATE & SLOT VIEW:
+            const isTomorrowOpen = !!(res.tomorrowWindow && res.tomorrowWindow.isOpen);
+            if (!hasUserManuallySwitchedDate) {
+              if (res.userActiveBooking) {
+                currentDateView = "today";
+              } else if (isTomorrowOpen && res.slotInfo && res.slotInfo.currentSlot === "OffHours") {
+                currentDateView = "tomorrow";
+              } else {
+                currentDateView = "today";
+              }
+            }
+
+            if (!hasUserManuallySwitchedSlot) {
+              if (currentDateView === "tomorrow") {
+                const tmrBookings = (res.userBookingsByDate && res.userBookingsByDate[res.tomorrow]) || [];
+                const tmrActive = tmrBookings.find(b => b.status === "Booked" || b.status === "PendingApproval");
+                selectSlot(tmrActive ? tmrActive.slot : "Morning", false);
+              } else if (res.userActiveBooking && res.userActiveBooking.slot) {
+                selectSlot(res.userActiveBooking.slot, false);
+              } else if (res.slotInfo && (res.slotInfo.currentSlot === "Afternoon" || res.slotInfo.currentSlot === "LunchBuffer")) {
+                selectSlot("Afternoon", false);
+              } else {
+                selectSlot("Morning", false);
+              }
+            }
+
+            updateDateTabsUI(res);
+            renderTimeInfo(res.slotInfo);
+            renderSecurityPendingApprovals(res);
+            renderMySessions(res);
+            renderBaysGrid(res);
+          }
+        })
+        .catch(function(err) {
+          if (showSpinner) hideLoading();
+          alert("Sync error: " + err.message);
+        });
+    }
+
+    function renderTimeInfo(slotInfo) {
+      const label = document.getElementById("currentSlotLabel");
+      if (slotInfo.currentSlot === "Morning") {
+        label.innerHTML = `<span class="text-emerald-700 font-bold">● Morning Session Active</span> (Ends 12:30 PM)`;
+      } else if (slotInfo.currentSlot === "Afternoon") {
+        label.innerHTML = `<span class="text-blue-700 font-bold">● Afternoon Session Active</span> (Ends 6:00 PM)`;
+      } else if (slotInfo.currentSlot === "LunchBuffer") {
+        label.innerHTML = `<span class="text-amber-700 font-bold">● Lunch Transition</span> (12:30 PM - 1:30 PM)`;
+      } else {
+        label.innerHTML = `<span class="text-slate-500 font-bold">● Off-Hours</span>`;
+      }
+    }
+
+    function renderSecurityPendingApprovals(data) {
+      const box = document.getElementById("securityPendingBox");
+      const list = document.getElementById("securityPendingList");
+      const countEl = document.getElementById("securityPendingCount");
+      const pending = (data && data.pendingApprovals) ? data.pendingApprovals : [];
+
+      if (currentUser.role !== "SECURITY" || pending.length === 0) {
+        box.classList.add("hidden");
+        return;
+      }
+
+      box.classList.remove("hidden");
+      countEl.innerText = pending.length;
+      list.innerHTML = "";
+
+      pending.forEach(req => {
+        const dateTag = (req.date === data.tomorrow) ? `Tomorrow (${req.date.slice(5)})` : `Today (${req.date.slice(5)})`;
+        const row = document.createElement("div");
+        row.className = "bg-white border border-amber-200 rounded-lg p-2.5 flex items-center justify-between gap-2";
+        row.innerHTML = `
+          <div class="min-w-0">
+            <div class="text-[11px] font-extrabold text-slate-900">${req.carPlate} &bull; ${req.bayName} (${req.slot})</div>
+            <div class="text-[10px] text-slate-500 truncate">${req.driverName} &bull; ${dateTag}</div>
+          </div>
+          <div class="flex items-center space-x-1 shrink-0">
+            ${req.driverPhone ? `<a href="tel:${req.driverPhone}" class="bg-slate-700 hover:bg-slate-800 text-white text-[9px] font-bold px-2 py-1 rounded"><i class="fa-solid fa-phone"></i></a>` : ''}
+            <button onclick="doApproveSecondSlot('${req.bookingId}', '${req.carPlate}')" class="bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-bold px-2 py-1 rounded">Approve</button>
+            <button onclick="doRejectSecondSlot('${req.bookingId}', '${req.carPlate}')" class="bg-rose-600 hover:bg-rose-700 text-white text-[9px] font-bold px-2 py-1 rounded">Reject</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    function renderMySessions(data) {
+      const container = document.getElementById("mySessionsContainer");
+      container.innerHTML = "";
+
+      if (!data || currentUser.role === "SECURITY") {
+        return;
+      }
+
+      const todayList = (data.userBookingsByDate && data.userBookingsByDate[data.today]) || [];
+      const tomorrowList = (data.userBookingsByDate && data.userBookingsByDate[data.tomorrow]) || [];
+      const allActive = [...todayList, ...tomorrowList].filter(b =>
+        b.status === "Booked" || b.status === "CheckedIn" || b.status === "PendingApproval"
+      );
+
+      allActive.forEach(booking => {
+        const isTomorrow = (booking.date === data.tomorrow);
+        const dateLabel = isTomorrow ? `Tomorrow (${booking.date.slice(5)})` : `Today (${booking.date.slice(5)})`;
+        const vacateTime = booking.slot === "Morning" ? "12:30 PM" : "6:00 PM";
+
+        let badgeClass = "bg-amber-500/20 text-amber-300 border border-amber-400/30";
+        let badgeText = "Reserved";
+        let dotColor = isTomorrow ? "bg-sky-400" : "bg-emerald-400 animate-ping";
+        let headerTitle = isTomorrow ? "Upcoming Pre-Booking" : "My Active Session";
+        let actionsHtml = "";
+
+        if (booking.status === "PendingApproval") {
+          badgeClass = "bg-indigo-500/20 text-indigo-300 border border-indigo-400/30";
+          badgeText = "Pending PIC";
+          dotColor = "bg-indigo-400";
+          headerTitle = "2nd Slot Request";
+          actionsHtml = `
+            <div class="text-[10px] text-indigo-200">Awaiting Safety & Security PIC approval for your 2nd slot.</div>
+            <button onclick="doCancelBooking('${booking.bookingId}')" class="text-slate-400 hover:text-rose-400 text-[10px] font-semibold py-0.5 text-left">
+              Cancel Request
+            </button>
+          `;
+        } else if (booking.status === "Booked") {
+          if (isTomorrow) {
+            actionsHtml = `
+              <button onclick="doCancelBooking('${booking.bookingId}')" class="w-full bg-slate-700 hover:bg-rose-600 text-white text-[10px] font-semibold py-2 rounded-xl transition">
+                Cancel Tomorrow's Reservation
+              </button>
+            `;
+          } else {
+            actionsHtml = `
+              <button onclick="doCheckIn('${booking.bookingId}')" class="w-full bg-emerald-500 hover:bg-emerald-600 text-white font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center space-x-1.5 text-xs">
+                <i class="fa-solid fa-bolt"></i>
+                <span>Plugged In — Tap to Check In</span>
+              </button>
+              <button onclick="doCancelBooking('${booking.bookingId}')" class="text-slate-400 hover:text-rose-400 text-[10px] font-semibold py-0.5">
+                Cancel Reservation
+              </button>
+            `;
+          }
+        } else if (booking.status === "CheckedIn") {
+          badgeClass = "bg-emerald-500/20 text-emerald-300 border border-emerald-400/30";
+          badgeText = "Charging Now";
+          actionsHtml = `
+            <button onclick="doCheckOut('${booking.bookingId}')" class="w-full bg-amber-500 hover:bg-amber-600 text-slate-950 font-bold py-2.5 rounded-xl shadow transition flex items-center justify-center space-x-1.5 text-xs">
+              <i class="fa-solid fa-plug-circle-xmark"></i>
+              <span>Unplugged & Vacated — Tap to Check Out</span>
+            </button>
+          `;
+        }
+
+        const card = document.createElement("div");
+        card.className = "bg-gradient-to-br from-slate-900 to-slate-800 rounded-2xl p-4 text-white shadow-lg space-y-3";
+        card.innerHTML = `
+          <div class="flex items-center justify-between">
+            <div class="flex items-center space-x-2">
+              <span class="inline-flex items-center justify-center w-2 h-2 rounded-full ${dotColor}"></span>
+              <span class="text-[11px] uppercase tracking-wider font-semibold text-emerald-400">${headerTitle}</span>
+            </div>
+            <span class="text-[10px] font-semibold px-2 py-0.5 bg-slate-700 rounded-md">${dateLabel} &bull; ${booking.slot}</span>
+          </div>
+          <div class="flex items-center justify-between">
+            <div>
+              <div class="text-2xl font-extrabold tracking-tight">${booking.bayName}</div>
+              <p class="text-[11px] text-slate-300 mt-0.5">Vacate by ${vacateTime} sharp</p>
+            </div>
+            <div class="text-[11px] font-bold px-2.5 py-0.5 rounded-full ${badgeClass}">${badgeText}</div>
+          </div>
+          <div class="pt-1 flex flex-col gap-1.5">${actionsHtml}</div>
+        `;
+        container.appendChild(card);
+      });
+    }
+
+    function getDriverBookingState(data) {
+      const targetDateStr = (currentDateView === "tomorrow") ? data.tomorrow : data.today;
+      const dateBookings = (data.userBookingsByDate && data.userBookingsByDate[targetDateStr]) || [];
+      const userUsedCount = dateBookings.length;
+      const hasSameSlot = dateBookings.some(b => b.slot === currentSlotView);
+      const maxAllowed = (data.user && data.user.maxSlotsPerDay) ? data.user.maxSlotsPerDay : 1;
+      const allow2nd = !!(data.settings && data.settings.allowSecondSlotRequest);
+      const requireApproval = !!(data.settings && data.settings.requireSecondSlotApproval);
+
+      if (hasSameSlot) {
+        return { mode: "SAME_SLOT", targetDateStr };
+      }
+      if (userUsedCount < maxAllowed) {
+        return { mode: "NORMAL", targetDateStr };
+      }
+      if (allow2nd && userUsedCount < 2) {
+        return { mode: requireApproval ? "REQUEST_2ND" : "AUTO_2ND", targetDateStr };
+      }
+      return { mode: "QUOTA_MET", targetDateStr };
+    }
+
+    function createBayCard(bayName, item, bookingState, isSecurity) {
+      const status = item.status;
+      const bkg = item.booking;
+      const freedEarly = item.freedEarly;
+      const pendingTag = (isSecurity && item.pendingCount > 0)
+        ? `<div class="text-[8px] font-bold text-amber-700 bg-amber-100 px-1 py-0.5 rounded text-center">${item.pendingCount} Pending Req</div>`
+        : "";
+
+      let badgeHtml = "";
+      let actionHtml = "";
+      let borderClass = "border-slate-200 bg-white";
+
+      // 1. MAINTENANCE
+      if (status === "Maintenance") {
+        borderClass = "border-slate-300 bg-slate-100";
+        badgeHtml = `<span class="text-[8px] font-bold px-1 py-0.5 bg-slate-200 text-slate-700 rounded border border-slate-300"><i class="fa-solid fa-wrench mr-0.5"></i>Repair</span>`;
+        
+        if (isSecurity) {
+          actionHtml = `
+            <div class="space-y-1">
+              <div class="text-[9px] text-rose-700 font-bold text-center">Maintenance</div>
+              <button onclick="doToggleMaintenance('${bayName}', 'Active')" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-bold py-1 rounded transition">
+                Re-enable
+              </button>
+            </div>`;
+        } else {
+          actionHtml = `
+            <div class="text-[9px] text-slate-500 font-semibold text-center italic py-0.5">Offline</div>
+            <button disabled class="w-full bg-slate-200 text-slate-400 font-semibold py-1 rounded-lg text-[9px] cursor-not-allowed">
+              Maintenance
+            </button>`;
+        }
+      } 
+      // 2. AVAILABLE
+      else if (status === "Available") {
+        badgeHtml = `<span class="text-[8px] font-bold px-1.5 py-0.5 bg-emerald-50 text-emerald-700 rounded border border-emerald-200">Free</span>`;
+        
+        const subtitle = freedEarly 
+          ? `<div class="text-[8px] text-emerald-700 font-medium truncate mb-0.5">Freed (${item.lastCheckOutTime})</div>`
+          : "";
+
+        if (isSecurity) {
+          actionHtml = `
+            <div class="space-y-1">
+              ${pendingTag}
+              <div class="text-[9px] text-slate-400 italic text-center">${freedEarly ? 'Freed early' : 'Available'}</div>
+              <button onclick="doToggleMaintenance('${bayName}', 'Maintenance')" class="w-full bg-slate-100 hover:bg-amber-100 text-slate-600 hover:text-amber-800 text-[9px] font-semibold py-1 rounded transition border border-slate-200">
+                <i class="fa-solid fa-wrench mr-0.5"></i>Maintenance
+              </button>
+            </div>`;
+        } else if (bookingState.mode === "NORMAL") {
+          actionHtml = `
+            ${subtitle}
+            <button onclick="doBookBay('${bayName}', '${currentSlotView}', '${bookingState.targetDateStr}', 'NORMAL')" class="w-full bg-slate-900 hover:bg-emerald-600 text-white font-bold py-1.5 rounded-lg text-[10px] transition shadow-sm">
+              Reserve
+            </button>`;
+        } else if (bookingState.mode === "REQUEST_2ND") {
+          actionHtml = `
+            ${subtitle}
+            <button onclick="doBookBay('${bayName}', '${currentSlotView}', '${bookingState.targetDateStr}', 'REQUEST_2ND')" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold py-1.5 rounded-lg text-[9px] transition shadow-sm">
+              Request 2nd Slot
+            </button>`;
+        } else if (bookingState.mode === "AUTO_2ND") {
+          actionHtml = `
+            ${subtitle}
+            <button onclick="doBookBay('${bayName}', '${currentSlotView}', '${bookingState.targetDateStr}', 'AUTO_2ND')" class="w-full bg-emerald-700 hover:bg-emerald-800 text-white font-bold py-1.5 rounded-lg text-[9px] transition shadow-sm">
+              Reserve 2nd Slot
+            </button>`;
+        } else if (bookingState.mode === "SAME_SLOT") {
+          actionHtml = `
+            ${subtitle}
+            <button disabled class="w-full bg-slate-100 text-slate-400 font-semibold py-1 rounded-lg text-[9px] cursor-not-allowed">Booked Slot</button>`;
+        } else {
+          actionHtml = `
+            ${subtitle}
+            <button disabled class="w-full bg-slate-100 text-slate-400 font-semibold py-1 rounded-lg text-[9px] cursor-not-allowed">Quota Met</button>`;
+        }
+      } 
+      // 3. IN USE
+      else if (status === "CheckedIn") {
+        borderClass = "border-rose-300 bg-rose-50/40";
+        badgeHtml = `<span class="text-[8px] font-bold px-1.5 py-0.5 bg-rose-100 text-rose-700 rounded border border-rose-200">In Use</span>`;
+        
+        if (isSecurity) {
+          actionHtml = `
+            <div class="space-y-0.5">
+              <div class="text-[10px] font-bold text-slate-900 truncate">${bkg.carPlate}</div>
+              <div class="text-[8px] text-slate-500 truncate">${bkg.driverName}</div>
+              <div class="flex items-center space-x-1 pt-0.5">
+                ${bkg.driverPhone ? `<a href="tel:${bkg.driverPhone}" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white text-[9px] font-bold py-0.5 rounded text-center"><i class="fa-solid fa-phone mr-0.5"></i>Call</a>` : ''}
+                <button onclick="doSecurityVacate('${bkg.bookingId}', '${bayName}')" class="flex-1 bg-rose-700 hover:bg-rose-800 text-white text-[9px] font-bold py-0.5 rounded">Vacate</button>
+              </div>
+            </div>`;
+        } else {
+          actionHtml = `
+            <div class="text-[10px] font-bold text-slate-800 truncate">${bkg.carPlate}</div>
+            <div class="text-[8px] text-slate-500 italic"><i class="fa-solid fa-bolt text-rose-500 mr-0.5"></i>Since ${bkg.checkInTime || 'start'}</div>`;
+        }
+      } 
+      // 4. RESERVED
+      else if (status === "Booked") {
+        borderClass = "border-amber-300 bg-amber-50/30";
+        badgeHtml = `<span class="text-[8px] font-bold px-1.5 py-0.5 bg-amber-100 text-amber-800 rounded border border-amber-200">Reserved</span>`;
+        
+        if (isSecurity) {
+          actionHtml = `
+            <div class="space-y-0.5">
+              <div class="text-[10px] font-bold text-slate-900 truncate">${bkg.carPlate}</div>
+              <div class="text-[8px] text-slate-500 truncate">${bkg.driverName}</div>
+              <div class="flex items-center space-x-1 pt-0.5">
+                ${bkg.driverPhone ? `<a href="tel:${bkg.driverPhone}" class="flex-1 bg-slate-700 text-white text-[9px] font-bold py-0.5 rounded text-center"><i class="fa-solid fa-phone mr-0.5"></i>Call</a>` : ''}
+                <button onclick="doSecurityVacate('${bkg.bookingId}', '${bayName}')" class="flex-1 bg-slate-600 text-white text-[9px] font-bold py-0.5 rounded">Clear</button>
+              </div>
+            </div>`;
+        } else {
+          actionHtml = `
+            <div class="text-[10px] font-bold text-slate-800 truncate">${bkg.carPlate}</div>
+            <div class="text-[8px] text-amber-700 italic">Awaiting arrival</div>`;
+        }
+      } 
+      // 5. UNCLAIMED
+      else if (status === "Unclaimed") {
+        borderClass = "border-purple-300 bg-purple-50/50";
+        badgeHtml = `<span class="text-[8px] font-bold px-1.5 py-0.5 bg-purple-100 text-purple-800 rounded border border-purple-200">Unclaimed</span>`;
+        if (isSecurity) {
+          actionHtml = `<div class="text-[9px] text-purple-700 font-semibold py-0.5">No-show (>30m)</div>`;
+        } else if (bookingState.mode === "NORMAL" || bookingState.mode === "REQUEST_2ND" || bookingState.mode === "AUTO_2ND") {
+          const btnText = (bookingState.mode === "REQUEST_2ND") ? "Request 2nd Slot" : "Claim Bay";
+          actionHtml = `
+            <button onclick="doBookBay('${bayName}', '${currentSlotView}', '${bookingState.targetDateStr}', '${bookingState.mode}')" class="w-full bg-purple-700 hover:bg-purple-800 text-white font-bold py-1.5 rounded-lg text-[10px] shadow-sm transition">
+              ${btnText}
+            </button>`;
+        }
+      }
+
+      const card = document.createElement("div");
+      card.className = `rounded-xl p-2 border ${borderClass} shadow-sm flex flex-col justify-between space-y-1.5 min-h-[95px]`;
+      card.innerHTML = `
+        <div class="flex items-center justify-between">
+          <span class="font-extrabold text-[11px] text-slate-900 tracking-tight">${bayName}</span>
+          ${badgeHtml}
+        </div>
+        <div>${actionHtml}</div>
+      `;
+      return card;
+    }
+
+    function renderBaysGrid(data) {
+      const leftContainer = document.getElementById("leftBaysContainer");
+      const rightContainer = document.getElementById("rightBaysContainer");
+      leftContainer.innerHTML = "";
+      rightContainer.innerHTML = "";
+
+      const targetDateStr = (currentDateView === "tomorrow") ? data.tomorrow : data.today;
+      const dayBays = (data.baysByDate && data.baysByDate[targetDateStr]) ? data.baysByDate[targetDateStr] : data.bays;
+      const bays = dayBays[currentSlotView];
+      const bookingState = getDriverBookingState(data);
+      const isSecurity = (currentUser.role === "SECURITY");
+
+      let occupiedCount = 0;
+      let maintenanceCount = 0;
+
+      data.leftBays.forEach(bayName => {
+        const item = bays[bayName];
+        if (item.status === "CheckedIn" || item.status === "Booked") occupiedCount++;
+        if (item.status === "Maintenance") maintenanceCount++;
+        leftContainer.appendChild(createBayCard(bayName, item, bookingState, isSecurity));
+      });
+
+      data.rightBays.forEach(bayName => {
+        const item = bays[bayName];
+        if (item.status === "CheckedIn" || item.status === "Booked") occupiedCount++;
+        if (item.status === "Maintenance") maintenanceCount++;
+        rightContainer.appendChild(createBayCard(bayName, item, bookingState, isSecurity));
+      });
+
+      if (isSecurity) {
+        const totalBays = data.leftBays.length + data.rightBays.length;
+        const freeCount = totalBays - occupiedCount - maintenanceCount;
+        document.getElementById("securityStats").innerHTML = `
+          <strong>${occupiedCount} In Use</strong> &bull; <span class="text-emerald-400 font-semibold">${freeCount} Free</span> &bull; <span class="text-amber-400">${maintenanceCount} Maint</span>
+        `;
+      }
+    }
+
+    function doBookBay(bayName, slot, targetDate, mode) {
+      const dateLabel = (cachedDashboardData && targetDate === cachedDashboardData.tomorrow)
+        ? `Tomorrow (${targetDate})`
+        : `Today (${targetDate})`;
+
+      let confirmMsg = `Reserve ${bayName} for ${slot} slot on ${dateLabel}?`;
+      if (mode === "REQUEST_2ND") {
+        confirmMsg = `Submit 2nd slot request for ${bayName} (${slot} on ${dateLabel})?\n\nThis requires Safety & Security PIC approval.`;
+      } else if (mode === "AUTO_2ND") {
+        confirmMsg = `Reserve 2nd slot at ${bayName} for ${slot} on ${dateLabel}?`;
+      }
+
+      if (!confirm(confirmMsg)) return;
+
+      showLoading(mode === "REQUEST_2ND" ? `Submitting request...` : `Reserving ${bayName}...`);
+      callApi("bookBay", { plate: currentUser.plate, bayName, slot, targetDate })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doCheckIn(bookingId) {
+      showLoading("Checking in...");
+      callApi("checkIn", { plate: currentUser.plate, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doCheckOut(bookingId) {
+      if (!confirm("Confirm unplugged and moving vehicle?")) return;
+
+      showLoading("Vacating bay...");
+      callApi("checkOut", { plate: currentUser.plate, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doCancelBooking(bookingId) {
+      if (!confirm("Cancel reservation?")) return;
+
+      showLoading("Cancelling...");
+      callApi("cancelBooking", { plate: currentUser.plate, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doSecurityVacate(bookingId, bayName) {
+      if (!confirm(`Security Override:\nMark ${bayName} as vacated and free up the bay?`)) return;
+
+      showLoading(`Vacating ${bayName}...`);
+      callApi("securityForceVacate", { pin: currentUser.pin, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doToggleMaintenance(bayName, targetStatus) {
+      const isSetting = (targetStatus === "Maintenance");
+      const confirmMsg = isSetting 
+        ? `Mark ${bayName} as UNDER MAINTENANCE?\n\nThis will block all users from booking this charger.`
+        : `Re-activate ${bayName}?\n\nThis will re-open the charger for normal reservations.`;
+
+      if (!confirm(confirmMsg)) return;
+
+      let reason = "";
+      if (isSetting) {
+        reason = prompt("Enter brief reason for maintenance (e.g., Cable fault, Screen error, Power tripped):", "Charger fault");
+        if (reason === null) return;
+      }
+
+      showLoading(`Updating ${bayName} maintenance status...`);
+      callApi("setBayMaintenance", { pin: currentUser.pin, bayName, newStatus: targetStatus, reason })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doApproveSecondSlot(bookingId, plate) {
+      if (!confirm(`Approve 2nd charging slot request for ${plate}?`)) return;
+      showLoading(`Approving ${plate}...`);
+      callApi("approveSecondSlot", { pin: currentUser.pin, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+
+    function doRejectSecondSlot(bookingId, plate) {
+      if (!confirm(`Reject 2nd charging slot request for ${plate}?`)) return;
+      showLoading(`Rejecting ${plate}...`);
+      callApi("rejectSecondSlot", { pin: currentUser.pin, bookingId })
+        .then(function(res) {
+          hideLoading();
+          alert(res.message);
+          if (res.success) loadDashboard();
+        })
+        .catch(function(err) {
+          hideLoading();
+          alert("Error: " + err.message);
+        });
+    }
+  </script>
+</body>
+</html>
